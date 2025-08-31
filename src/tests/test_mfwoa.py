@@ -1,0 +1,1 @@
+ # determinism, biên tham số, kết quả objective

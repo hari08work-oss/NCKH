@@ -1,0 +1,34 @@
+# Core
+numpy
+pandas
+scikit-learn
+matplotlib
+tqdm
+
+# Image processing
+opencv-python
+Pillow
+scikit-image
+mahotas
+SimpleITK
+
+# Deep Learning
+torch
+torchvision
+torchaudio
+tensorflow
+keras
+
+# Training utilities
+albumentations
+tensorboard
+
+# API
+flask
+
+# Testing & linting
+pytest
+pytest-cov
+mypy
+ruff
+flake8

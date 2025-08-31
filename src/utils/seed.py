@@ -1,0 +1,1 @@
+# cố định random seed

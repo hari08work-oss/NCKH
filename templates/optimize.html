@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tối ưu siêu tham số - MFWOA</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        .card {
+            margin-bottom: 20px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        .info-box {
+            background: #f8f9fa;
+            border-left: 4px solid #007bff;
+            padding: 15px;
+            margin: 10px 0;
+        }
+
+        .btn-searching {
+            cursor: not-allowed;
+            position: relative;
+            padding-left: 2.5rem;
+        }
+
+        .btn-searching:before {
+            content: "";
+            position: absolute;
+            left: 1rem;
+            top: 50%;
+            width: 1rem;
+            height: 1rem;
+            margin-top: -0.5rem;
+            border: 2px solid;
+            border-right-color: transparent;
+            border-radius: 50%;
+            animation: button-loading-spinner 0.75s linear infinite;
+        }
+
+        @keyframes button-loading-spinner {
+            from {
+                transform: rotate(0turn);
+            }
+
+            to {
+                transform: rotate(1turn);
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+        <div class="container">
+            <a class="navbar-brand" href="/">MFWOA Medical Segmentation</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav">
+                    <li class="nav-item"><a class="nav-link" href="/">Trang chủ</a></li>
+                    <li class="nav-item"><a class="nav-link active" href="/optimize-ui">Tối ưu hóa</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/predict-ui">Suy luận</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/guide">Hướng dẫn</a></li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Modal Dialog cho thông báo đang tìm kiếm -->
+    <div class="modal fade" id="searchingModal" data-bs-backdrop="static" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Đang tìm kiếm</h5>
+                </div>
+                <div class="modal-body">
+                    <p>Quá trình tìm kiếm siêu tham số đang diễn ra. Vui lòng đợi cho đến khi hoàn thành.</p>
+                    <div class="progress">
+                        <div id="modalProgress" class="progress-bar progress-bar-striped progress-bar-animated"
+                            role="progressbar" style="width: 0%">0%</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="container mt-4">
+        <div class="row">
+            <div class="col-lg-8">
+                <div class="card">
+                    <div class="card-body">
+                        <h2 class="card-title">Tối ưu siêu tham số với MFWOA</h2>
+                        <div class="info-box mb-4">
+                            <p class="mb-0">Công cụ này sẽ tự động tìm kiếm bộ siêu tham số tối ưu cho mô hình của bạn
+                                sử dụng thuật toán MFWOA. Quá trình này có thể mất từ vài phút đến vài giờ tùy thuộc vào
+                                cấu hình bạn chọn.</p>
+                        </div>
+
+                        <div class="mb-3"><label class="form-label">Mô hình</label>
+                            <select class="form-select" id="model">
+                                <option value="unet">UNet</option>
+                                <option value="transformer">Transformer</option>
+                            </select>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3"><label class="form-label">Kích thước quần thể</label><input
+                                        type="number" class="form-control" id="popSize" value="6" min="1">
+                                    <div class="form-text">Số lượng giải pháp được đánh giá trong mỗi vòng lặp</div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3"><label class="form-label">Số vòng lặp tối đa</label><input
+                                        type="number" class="form-control" id="maxIter" value="6" min="1">
+                                    <div class="form-text">Số lần lặp tối đa của thuật toán MFWOA</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <div class="form-check"><input class="form-check-input" type="checkbox" id="evalFast"><label
+                                    class="form-check-label">Chạy nhanh (eval_fast)</label></div>
+                            <div class="form-text">Sử dụng ít epoch hơn để đánh giá nhanh. Phù hợp cho thử nghiệm ban
+                                đầu.</div>
+                        </div>
+
+                        <div class="mt-4"><button id="startBtn" class="btn btn-primary"
+                                onclick="startOptimization()">Bắt đầu tìm kiếm</button> <button class="btn btn-danger"
+                                onclick="resetOptimization()">Hủy</button></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-4">
+                <div class="card">
+                    <div class="card-body">
+                        <h3>Trạng thái & Kết quả</h3>
+                        <div class="table-responsive">
+                            <table class="table">
+                                <tr>
+                                    <th>Run ID</th>
+                                    <td id="runId">-</td>
+                                </tr>
+                                <tr>
+                                    <th>Model</th>
+                                    <td id="runModel">-</td>
+                                </tr>
+                                <tr>
+                                    <th>Status</th>
+                                    <td id="runStatus">-</td>
+                                </tr>
+                                <tr>
+                                    <th>Progress</th>
+                                    <td>
+                                        <div class="progress">
+                                            <div id="runProgress" class="progress-bar" role="progressbar"
+                                                style="width: 0%">0%</div>
+                                        </div>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <th>Best score</th>
+                                    <td id="runBestScore">-</td>
+                                </tr>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card mt-3">
+                    <div class="card-body">
+                        <h4>Không gian tham số</h4>
+                        <div id="paramSpace" class="small">
+                            <p><strong>UNet:</strong></p>
+                            <ul>
+                                <li>Độ sâu mạng: 3-5</li>
+                                <li>Số filter cơ bản: 16-64</li>
+                                <li>Learning rate: 1e-4 - 1e-2</li>
+                                <li>Batch size: 4-32</li>
+                                <li>Augmentation strength: 0.0-1.0</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Single clean script block
+        let currentRunId = null;
+        let statusCheckInterval = null;
+        let searchingModal = null;
+
+        async function checkStatus() {
+            if (!currentRunId) return;
+            try {
+                const resp = await fetch(`/optimize/status/${currentRunId}`);
+                if (!resp.ok) return;
+                const data = await resp.json();
+
+                if (data.status !== undefined) document.getElementById('runStatus').textContent = data.status;
+                if (data.progress !== undefined) {
+                    const progressText = `${data.progress}%`;
+                    const runBar = document.getElementById('runProgress');
+                    runBar.style.width = progressText;
+                    runBar.textContent = progressText;
+                    const modalBar = document.getElementById('modalProgress');
+                    if (modalBar) { modalBar.style.width = progressText; modalBar.textContent = progressText; }
+                }
+                if (data.best_score !== undefined) document.getElementById('runBestScore').textContent = data.best_score;
+
+                if (data.status === 'finished' || data.status === 'failed') {
+                    if (statusCheckInterval) { clearInterval(statusCheckInterval); statusCheckInterval = null; }
+                    const startBtn = document.getElementById('startBtn');
+                    if (startBtn) { startBtn.disabled = false; startBtn.classList.remove('btn-searching'); startBtn.textContent = 'Bắt đầu tìm kiếm'; }
+                    if (searchingModal) searchingModal.hide();
+                    // keep notifications minimal: change status text only
+                }
+            } catch (err) {
+                console.error('Error checking status:', err);
+            }
+        }
+
+        function startStatusCheck() {
+            if (statusCheckInterval) clearInterval(statusCheckInterval);
+            statusCheckInterval = setInterval(checkStatus, 1000);
+        }
+
+        async function startOptimization() {
+            const startBtn = document.getElementById('startBtn');
+            const model = document.getElementById('model').value;
+            const popSize = parseInt(document.getElementById('popSize').value, 10);
+            const maxIter = parseInt(document.getElementById('maxIter').value, 10);
+            const evalFast = document.getElementById('evalFast').checked;
+
+            try {
+                if (startBtn) { startBtn.disabled = true; startBtn.classList.add('btn-searching'); startBtn.textContent = 'Đang tìm kiếm...'; }
+
+                const resp = await fetch('/optimize', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ model, pop_size: popSize, max_iter: maxIter, eval_fast: evalFast })
+                });
+
+                const data = await resp.json();
+
+                if (!resp.ok) {
+                    console.error('Server error starting optimization:', data.error || resp.status);
+                    if (startBtn) { startBtn.disabled = false; startBtn.classList.remove('btn-searching'); startBtn.textContent = 'Bắt đầu tìm kiếm'; }
+                    return;
+                }
+
+                currentRunId = data.run_id;
+                document.getElementById('runId').textContent = currentRunId || '-';
+                document.getElementById('runModel').textContent = model;
+                document.getElementById('runStatus').textContent = data.status || '-';
+                startStatusCheck();
+                if (searchingModal) searchingModal.show();
+
+            } catch (err) {
+                console.error('Error starting optimization:', err);
+                if (startBtn) { startBtn.disabled = false; startBtn.classList.remove('btn-searching'); startBtn.textContent = 'Bắt đầu tìm kiếm'; }
+            }
+        }
+
+        function resetOptimization() {
+            if (!confirm('Bạn có chắc chắn muốn hủy quá trình tìm kiếm?')) return;
+            if (statusCheckInterval) { clearInterval(statusCheckInterval); statusCheckInterval = null; }
+            currentRunId = null;
+            const startBtn = document.getElementById('startBtn');
+            if (startBtn) { startBtn.disabled = false; startBtn.classList.remove('btn-searching'); startBtn.textContent = 'Bắt đầu tìm kiếm'; }
+            document.getElementById('runId').textContent = '-';
+            document.getElementById('runModel').textContent = '-';
+            document.getElementById('runStatus').textContent = '-';
+            const runBar = document.getElementById('runProgress'); runBar.style.width = '0%'; runBar.textContent = '0%';
+            document.getElementById('runBestScore').textContent = '-';
+            if (searchingModal) searchingModal.hide();
+        }
+
+        document.addEventListener('DOMContentLoaded', function () {
+            searchingModal = new bootstrap.Modal(document.getElementById('searchingModal'), { keyboard: false });
+            const modelSelect = document.getElementById('model');
+            if (modelSelect) modelSelect.addEventListener('change', function (e) {
+                const paramSpace = document.getElementById('paramSpace'); if (!paramSpace) return;
+                if (e.target.value === 'transformer') paramSpace.innerHTML = `\n                    <p><strong>Transformer:</strong></p>\n                    <ul>\n                        <li>Số lớp encoder: 4-12</li>\n                        <li>Số head attention: 4-16</li>\n                        <li>Kích thước hidden: 128-512</li>\n                        <li>Learning rate: 1e-4 - 1e-2</li>\n                        <li>Batch size: 4-32</li>\n                        <li>Dropout rate: 0.0-0.5</li>\n                    </ul>\n                `; else paramSpace.innerHTML = `\n                    <p><strong>UNet:</strong></p>\n                    <ul>\n                        <li>Độ sâu mạng: 3-5</li>\n                        <li>Số filter cơ bản: 16-64</li>\n                        <li>Learning rate: 1e-4 - 1e-2</li>\n                        <li>Batch size: 4-32</li>\n                        <li>Augmentation strength: 0.0-1.0</li>\n                    </ul>\n                `;
+            });
+        });
+    </script>
+</body>
+
+</html>

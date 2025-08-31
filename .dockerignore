@@ -1,0 +1,30 @@
+# Ignore git
+.git
+.gitignore
+
+# Bytecode
+__pycache__/
+*.pyc
+*.pyo
+
+# Virtual env
+.env
+.venv
+venv/
+
+# Data
+data/
+checkpoints/
+outputs/
+runs/
+
+# Tests (optional, không cần trong image runtime)
+tests/
+
+# Local files
+*.log
+*.tmp
+*.bak
+.DS_Store
+.idea/
+.vscode/

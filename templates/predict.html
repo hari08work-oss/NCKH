@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Suy luận ảnh - MFWOA</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        .card {
+            margin-bottom: 20px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        .result-image {
+            max-width: 100%;
+            height: auto;
+            border: 1px solid #dee2e6;
+            border-radius: 4px;
+        }
+
+        .info-box {
+            background: #f8f9fa;
+            border-left: 4px solid #007bff;
+            padding: 15px;
+            margin: 10px 0;
+        }
+    </style>
+</head>
+
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+        <div class="container">
+            <a class="navbar-brand" href="/">MFWOA Medical Segmentation</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav">
+                    <li class="nav-item">
+                        <a class="nav-link" href="/">Trang chủ</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="/optimize-ui">Tối ưu hóa</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link active" href="/predict-ui">Suy luận</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="/guide">Hướng dẫn</a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mt-4">
+        <div class="row">
+            <div class="col-lg-4">
+                <div class="card">
+                    <div class="card-body">
+                        <h2 class="card-title">Phân đoạn ảnh y khoa</h2>
+                        <div class="info-box mb-4">
+                            <p class="mb-0">Tải lên ảnh X-quang để thực hiện phân đoạn. Để sử dụng mô hình đã được tối
+                                ưu,
+                                hãy cung cấp Run ID từ quá trình tối ưu trước đó.</p>
+                        </div>
+
+                        <form id="predictForm" enctype="multipart/form-data">
+                            <div class="mb-3">
+                                <label class="form-label">Checkpoint run_id (nếu có)</label>
+                                <input type="text" class="form-control" name="run_id"
+                                    placeholder="(ví dụ: 123e4567-...)">
+                                <div class="form-text">ID từ quá trình tối ưu trước đó</div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label">Ảnh X-quang</label>
+                                <input type="file" class="form-control" name="image" accept="image/*,.dcm">
+                                <div class="form-text">Hỗ trợ PNG, JPG, DICOM</div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label">Mô hình</label>
+                                <select class="form-select" name="model">
+                                    <option value="unet">UNet</option>
+                                    <option value="transformer">Transformer</option>
+                                </select>
+                            </div>
+
+                            <button type="submit" class="btn btn-primary">Phân đoạn ảnh</button>
+                        </form>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-body">
+                        <h4>Thông tin chi tiết</h4>
+                        <div id="modelInfo" class="small">
+                            <p><strong>UNet:</strong></p>
+                            <ul>
+                                <li>Kiến trúc: Encoder-Decoder</li>
+                                <li>Skip connections</li>
+                                <li>Phù hợp cho ảnh y tế</li>
+                                <li>Thời gian xử lý nhanh</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-8">
+                <div class="card" id="resultArea" style="display: none;">
+                    <div class="card-body">
+                        <h3>Kết quả phân đoạn</h3>
+
+                        <div class="row mt-3">
+                            <div class="col-md-6">
+                                <h5>Ảnh gốc</h5>
+                                <img id="inputImage" class="result-image">
+                            </div>
+                            <div class="col-md-6">
+                                <h5>Mask dự đoán</h5>
+                                <img id="maskImage" class="result-image">
+                            </div>
+                        </div>
+
+                        <div class="info-box mt-4">
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <h5>Chỉ số đánh giá</h5>
+                                    <p>Dice score: <span id="diceScore" class="fw-bold">-</span></p>
+                                </div>
+                                <div class="col-md-6">
+                                    <h5>Hiệu năng</h5>
+                                    <p>Thời gian xử lý: <span id="inferTime" class="fw-bold">-</span>ms</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        document.getElementById('predictForm').addEventListener('submit', async function (e) {
+            e.preventDefault();
+            const formData = new FormData(this);
+
+            try {
+                const response = await fetch('/predict', {
+                    method: 'POST',
+                    body: formData
+                });
+                const data = await response.json();
+
+                if (response.ok) {
+                    document.getElementById('resultArea').style.display = 'block';
+                    document.getElementById('maskImage').src = `data:image/png;base64,${data.mask_png}`;
+                    document.getElementById('inputImage').src = URL.createObjectURL(formData.get('image'));
+                    document.getElementById('diceScore').textContent = data.meta.dice_score?.toFixed(4) || '-';
+                    document.getElementById('inferTime').textContent = data.meta.inference_time_ms?.toFixed(1) || '-';
+                } else {
+                    alert('Error: ' + data.error);
+                }
+            } catch (error) {
+                alert('Error running prediction: ' + error);
+            }
+        });
+
+        // Update model info when selection changes
+        document.querySelector('select[name="model"]').addEventListener('change', function (e) {
+            const modelInfo = document.getElementById('modelInfo');
+            if (e.target.value === 'transformer') {
+                modelInfo.innerHTML = `
+                    <p><strong>Transformer:</strong></p>
+                    <ul>
+                        <li>Kiến trúc: Self-attention</li>
+                        <li>Khả năng học mối quan hệ dài</li>
+                        <li>Phù hợp cho ảnh phức tạp</li>
+                        <li>Yêu cầu tài nguyên cao hơn</li>
+                    </ul>
+                `;
+            } else {
+                modelInfo.innerHTML = `
+                    <p><strong>UNet:</strong></p>
+                    <ul>
+                        <li>Kiến trúc: Encoder-Decoder</li>
+                        <li>Skip connections</li>
+                        <li>Phù hợp cho ảnh y tế</li>
+                        <li>Thời gian xử lý nhanh</li>
+                    </ul>
+                `;
+            }
+        });
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,541 @@
+<!doctype html>
+<html lang="vi">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>MFWOA Hyperparam Search</title>
+    <style>
+        :root {
+            --bg: #f6f8fa;
+            --card: #ffffff;
+            --muted: #6b7280;
+            --accent: #2563eb;
+            --accent-2: #06b6d4;
+            --radius: 10px;
+            --container: 1100px;
+        }
+
+        html,
+        body {
+            height: 100%;
+        }
+
+        body {
+            margin: 0;
+            font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Arial;
+            background: var(--bg);
+            color: #111827;
+            display: flex;
+            justify-content: center;
+            padding: 24px;
+        }
+
+        .wrap {
+            width: 100%;
+            max-width: var(--container)
+        }
+
+        /* navbar */
+        .nav {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 14px 18px;
+            background: linear-gradient(90deg, white, #fbfdff);
+            border-radius: 12px;
+            box-shadow: 0 4px 18px rgba(16, 24, 40, 0.06)
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 12px
+        }
+
+        .logo {
+            width: 40px;
+            height: 40px;
+            border-radius: 8px;
+            background: linear-gradient(135deg, var(--accent), var(--accent-2));
+            display: inline-block
+        }
+
+        h1 {
+            font-size: 18px;
+            margin: 0
+        }
+
+        .nav-links {
+            display: flex;
+            gap: 12px
+        }
+
+        .nav a {
+            color: var(--muted);
+            text-decoration: none;
+            padding: 6px 10px;
+            border-radius: 8px
+        }
+
+        .nav a.active {
+            background: #eef2ff;
+            color: var(--accent)
+        }
+
+        /* layout */
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 18px;
+            margin-top: 18px
+        }
+
+        .card {
+            background: var(--card);
+            border-radius: var(--radius);
+            padding: 18px;
+            box-shadow: 0 6px 20px rgba(16, 24, 40, 0.04)
+        }
+
+        label {
+            display: block;
+            font-size: 13px;
+            color: var(--muted);
+            margin-bottom: 6px
+        }
+
+        input[type="number"],
+        select,
+        input[type="file"] {
+            width: 100%;
+            padding: 8px;
+            border-radius: 8px;
+            border: 1px solid #e6edf3;
+            background: #fff
+        }
+
+        button {
+            background: var(--accent);
+            color: #fff;
+            padding: 8px 12px;
+            border: 0;
+            border-radius: 8px;
+            cursor: pointer
+        }
+
+        .muted {
+            color: var(--muted);
+            font-size: 13px
+        }
+
+        .progressOuter {
+            background: #eef2ff;
+            border-radius: 8px;
+            overflow: hidden;
+            height: 20px
+        }
+
+        .progressInner {
+            height: 20px;
+            background: linear-gradient(90deg, var(--accent), var(--accent-2));
+            width: 0%;
+            color: #fff;
+            text-align: center;
+            font-size: 12px;
+            line-height: 20px
+        }
+
+        /* tables for run / params */
+        .info-table,
+        .params-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+            background: #f8fafc;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .info-table td,
+        .params-table td {
+            padding: 8px 10px;
+            border-bottom: 1px solid #eef2f7;
+            vertical-align: top;
+        }
+
+        .info-table tr:last-child td,
+        .params-table tr:last-child td {
+            border-bottom: none;
+        }
+
+        /* toast */
+        .toast {
+            position: fixed;
+            right: 24px;
+            bottom: 24px;
+            background: rgba(17, 24, 39, 0.95);
+            color: #fff;
+            padding: 12px 16px;
+            border-radius: 10px;
+            box-shadow: 0 8px 30px rgba(2, 6, 23, 0.4);
+            font-size: 14px;
+            z-index: 1200;
+            opacity: 0;
+            transform: translateY(8px);
+            transition: opacity 220ms ease, transform 220ms ease;
+        }
+
+        .toast.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        pre {
+            background: #0f172a10;
+            padding: 12px;
+            border-radius: 8px;
+            font-size: 13px;
+            white-space: pre-wrap
+        }
+
+        code {
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-size: 13px
+        }
+
+        @media (max-width:900px) {
+            .grid {
+                grid-template-columns: 1fr
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="wrap">
+        <div class="nav">
+            <div class="brand">
+                <span class="logo" aria-hidden></span>
+                <div>
+                    <h1>Tìm siêu tham số MFWOA</h1>
+                    <div class="muted">UNet / Transformer — bản demo hỗ trợ nghiên cứu y khoa</div>
+                </div>
+            </div>
+            <div class="nav-links">
+                <a href="#" class="active">Trang chủ</a>
+                <a href="#search">Tìm kiếm</a>
+                <a href="#predict">Suy luận</a>
+                <a href="./guide.html">Giới thiệu</a>
+            </div>
+        </div>
+
+        <div class="grid">
+            <section id="search" class="card">
+                <h2 style="margin-top:0">Tối ưu siêu tham số (MFWOA) <span
+                        style="font-size:12px;margin-left:8px;color:var(--muted)">(dành cho tối ưu mô hình)</span></h2>
+                <p class="muted" style="margin-top:6px;margin-bottom:12px">Phần này dùng để chạy thuật toán MFWOA nhằm
+                    tìm siêu tham số cho UNet / Transformer phục vụ phân đoạn ảnh y khoa (X-quang, CT). Kết quả là bộ
+                    tham số `best_params` và metric đánh giá (Dice).</p>
+                <form id="frm">
+                    <label>Mô hình</label>
+                    <select name="model">
+                        <option value="unet">UNet</option>
+                        <option value="transformer">Transformer</option>
+                    </select>
+
+                    <div style="display:flex;gap:12px;margin-top:12px">
+                        <div style="flex:1">
+                            <label>Kích thước quần thể</label>
+                            <input type="number" name="pop_size" value="6" min="2" />
+                        </div>
+                        <div style="width:160px">
+                            <label>Số vòng tối đa</label>
+                            <input type="number" name="max_iter" value="6" min="1" />
+                        </div>
+                    </div>
+
+                    <div style="margin-top:12px;display:flex;gap:8px;align-items:center">
+                        <button type="submit">Bắt đầu tìm kiếm</button>
+                        <button type="button" id="cancelBtn" style="background:#ef4444">Hủy</button>
+                        <label
+                            style="margin:0 0 0 8px;display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)">
+                            <input type="checkbox" name="eval_fast" /> Chạy nhanh (eval_fast)
+                        </label>
+                    </div>
+                </form>
+
+                <div id="status" style="margin-top:14px">
+                    <div id="runInfo" class="muted"></div>
+                    <div id="progressWrap" style="margin-top:10px;display:none">
+                        <div class="progressOuter">
+                            <div id="progressBar" class="progressInner">0%</div>
+                        </div>
+                    </div>
+
+                    <!-- Compact status card: combines raw run JSON and best params in one box -->
+                    <div class="status-card" style="margin-top:12px">
+                        <div class="status-card-header"
+                            style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+                            <div style="font-weight:600">Trạng thái chạy & Thông tin tốt nhất</div>
+                            <div class="muted" style="font-size:13px">Run snapshot</div>
+                        </div>
+
+                        <div class="status-card-body"
+                            style="display:grid;grid-template-columns:1fr 320px;gap:12px;align-items:start">
+                            <div>
+                                <div class="muted" style="margin-bottom:6px">Thông tin run</div>
+                                <table class="info-table" id="infoTable">
+                                    <tr>
+                                        <td style="width:140px;color:var(--muted)">Run ID</td>
+                                        <td id="info_run_id">-</td>
+                                    </tr>
+                                    <tr>
+                                        <td style="color:var(--muted)">Model</td>
+                                        <td id="info_model">-</td>
+                                    </tr>
+                                    <tr>
+                                        <td style="color:var(--muted)">Status</td>
+                                        <td id="info_status">-</td>
+                                    </tr>
+                                    <tr>
+                                        <td style="color:var(--muted)">Progress</td>
+                                        <td id="info_progress">0%</td>
+                                    </tr>
+                                    <tr>
+                                        <td style="color:var(--muted)">Best score</td>
+                                        <td id="info_score">-</td>
+                                    </tr>
+                                </table>
+                            </div>
+                            <div>
+                                <div class="muted" style="margin-bottom:6px">Tham số tốt nhất</div>
+                                <table class="params-table" id="paramsTable">
+                                    <tbody id="paramsBody">
+                                        <tr>
+                                            <td style="color:var(--muted)">(chưa có)</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="predict" class="card">
+                <h2 style="margin-top:0">Suy luận (Tải ảnh lên) <span
+                        style="font-size:12px;margin-left:8px;color:var(--muted)">(dành cho thử nghiệm / demo)</span>
+                </h2>
+                <p class="muted" style="margin-top:6px;margin-bottom:8px">Phần này dùng để chạy suy luận (inference)
+                    trên ảnh tải lên bằng model đã chọn. Lưu ý: để sử dụng kết quả thực tế trong lâm sàng cần huấn luyện
+                    với dữ liệu thật và lưu checkpoint.</p>
+                <form id="predictForm">
+                    <label>Mô hình</label>
+                    <select name="model">
+                        <option value="unet">UNet</option>
+                        <option value="transformer">Transformer</option>
+                    </select>
+                    <label style="margin-top:8px">Checkpoint run_id (nếu có)</label>
+                    <input type="text" name="run_id" placeholder="(ví dụ: 123e4567-...)" />
+                    <label style="margin-top:8px">Ảnh</label>
+                    <input type="file" name="image" accept="image/*" />
+
+                    <div style="display:flex;gap:8px;margin-top:8px;align-items:center">
+                        <div style="flex:1">
+                            <label>Threshold</label>
+                            <input type="number" step="0.01" min="0" max="1" name="threshold" value="0.5" />
+                        </div>
+                        <div style="width:110px">
+                            <label>Open</label>
+                            <input type="number" name="morph_open" min="0" value="0" />
+                        </div>
+                        <div style="width:110px">
+                            <label>Close</label>
+                            <input type="number" name="morph_close" min="0" value="0" />
+                        </div>
+                    </div>
+
+                    <div style="margin-top:12px;display:flex;gap:8px;align-items:center">
+                        <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)"><input
+                                type="checkbox" name="keep_largest" /> Giữ thành phần lớn nhất</label>
+                        <div style="flex:1;text-align:right"><button type="submit">Chạy suy luận</button></div>
+                    </div>
+                </form>
+                <div id="predictResult" style="margin-top:12px"></div>
+                <div style="margin-top:12px;color:var(--muted);font-size:13px">Ghi chú: demo này dùng mô hình mẫu
+                    (synthetic) trừ khi bạn đã huấn luyện và lưu checkpoint.</div>
+            </section>
+        </div>
+
+        <section id="about" style="margin-top:18px">
+            <div class="card">
+                <h3 style="margin-top:0">About</h3>
+                <p class="muted">This demo runs a tiny MFWOA optimizer that searches over a compact UNet search space.
+                    Progress is updated from the backend. For production use persist runs and save checkpoints.</p>
+            </div>
+        </section>
+
+    </div>
+
+    <!-- toast notification -->
+    <div id="toast" class="toast" role="status" aria-live="polite" style="display:none">Run finished</div>
+
+    <script>
+        // ...existing script logic...
+        // keep function names and behavior but adapt selectors
+        const frm = document.getElementById('frm');
+        const status = document.getElementById('status');
+        const cancelBtn = document.getElementById('cancelBtn');
+        let currentRun = null;
+
+        frm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const form = new FormData(frm);
+            const body = { model: form.get('model'), pop_size: Number(form.get('pop_size')), max_iter: Number(form.get('max_iter')), eval_fast: !!form.get('eval_fast') };
+            const res = await fetch('/optimize', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+            const j = await res.json();
+            if (j.run_id) {
+                currentRun = j.run_id;
+                document.getElementById('runInfo').innerText = `Started run ${j.run_id}`;
+                document.getElementById('progressWrap').style.display = 'block';
+                // initialize tables so UI shows placeholder immediately
+                fillInfoTable({}, j.run_id);
+                fillParams(null);
+                poll(j.run_id);
+            } else {
+                // show error message in runInfo
+                document.getElementById('runInfo').innerText = JSON.stringify(j);
+            }
+        });
+
+        cancelBtn.addEventListener('click', () => {
+            if (currentRun) {
+                document.getElementById('runInfo').innerText = `Run ${currentRun} cancellation requested (demo: not implemented).`;
+            }
+        });
+
+        async function poll(run_id) {
+            try {
+                const r = await fetch(`/optimize/status/${run_id}`);
+                if (!r.ok) {
+                    // show friendly error in runInfo and stop polling
+                    document.getElementById('runInfo').innerText = `Run ${run_id} not found`;
+                    document.getElementById('progressWrap').style.display = 'none';
+                    // clear tables
+                    fillInfoTable({});
+                    fillParams(null);
+                    return;
+                }
+                const j = await r.json();
+
+                // populate info table
+                fillInfoTable(j, run_id);
+
+                // update progress bar
+                const progress = (typeof j.progress === 'number') ? j.progress : (j.status === 'finished' ? 100 : 0);
+                const bar = document.getElementById('progressBar');
+                bar.style.width = Math.min(100, Math.max(0, progress)) + '%';
+                bar.innerText = Math.min(100, Math.max(0, progress)) + '%';
+                document.getElementById('info_progress').innerText = Math.min(100, Math.max(0, progress)) + '%';
+
+                // populate params table
+                if (j.best_params) {
+                    fillParams(j.best_params);
+                    document.getElementById('info_score').innerText = (typeof j.best_score === 'number') ? j.best_score.toFixed(6) : '-';
+                }
+
+                // continue polling while running
+                if (j.status && (j.status === 'running' || j.status === 'queued')) {
+                    setTimeout(() => poll(run_id), 1200);
+                } else {
+                    if (j.status === 'finished') {
+                        document.getElementById('runInfo').innerText = `Run ${run_id} finished`;
+                        bar.style.width = '100%';
+                        bar.innerText = '100%';
+                        document.getElementById('info_progress').innerText = '100%';
+                        showToast(`Run ${run_id} finished`);
+                    } else if (j.status === 'failed') {
+                        document.getElementById('runInfo').innerText = `Run ${run_id} failed: ${j.error || ''}`;
+                    }
+                }
+            } catch (err) {
+                console.error('poll error', err);
+                document.getElementById('runInfo').innerText = `Lỗi khi truy vấn trạng thái`;
+            }
+        }
+
+        function fillInfoTable(j = {}, run_id = '-') {
+            document.getElementById('info_run_id').innerText = run_id || '-';
+            document.getElementById('info_model').innerText = j.model || '-';
+            document.getElementById('info_status').innerText = j.status || '-';
+            document.getElementById('info_score').innerText = (typeof j.best_score === 'number') ? j.best_score.toFixed(6) : '-';
+            document.getElementById('info_progress').innerText = (typeof j.progress === 'number') ? (j.progress + '%') : (j.status === 'finished' ? '100%' : '0%');
+        }
+
+        function fillParams(p) {
+            const body = document.getElementById('paramsBody');
+            body.innerHTML = '';
+            if (!p || Object.keys(p).length === 0) {
+                body.innerHTML = '<tr><td style="color:var(--muted)">(chưa có)</td></tr>';
+                return;
+            }
+            for (const [k, v] of Object.entries(p)) {
+                const tr = document.createElement('tr');
+                const tdKey = document.createElement('td');
+                tdKey.style.color = 'var(--muted)';
+                tdKey.style.width = '140px';
+                tdKey.innerText = k;
+                const tdVal = document.createElement('td');
+                tdVal.innerText = typeof v === 'number' ? (Number(v).toFixed(6)) : String(v);
+                tr.appendChild(tdKey);
+                tr.appendChild(tdVal);
+                body.appendChild(tr);
+            }
+        }
+
+        // toast helper
+        function showToast(msg, ms = 3500) {
+            const t = document.getElementById('toast');
+            t.innerText = msg;
+            t.style.display = 'block';
+            // trigger animation
+            requestAnimationFrame(() => t.classList.add('show'));
+            setTimeout(() => {
+                t.classList.remove('show');
+                setTimeout(() => t.style.display = 'none', 250);
+            }, ms);
+        }
+
+        // predict form (unchanged behavior)
+        const pform = document.getElementById('predictForm');
+        const preset = document.getElementById('predictResult');
+        pform.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            preset.innerText = 'Uploading...';
+            const fd = new FormData(pform);
+            // add numeric fields as strings are fine for Flask
+            fd.set('threshold', fd.get('threshold') || '0.5');
+            fd.set('morph_open', fd.get('morph_open') || '0');
+            fd.set('morph_close', fd.get('morph_close') || '0');
+            fd.set('keep_largest', fd.get('keep_largest') ? '1' : '0');
+            const res = await fetch('/predict', { method: 'POST', body: fd });
+            const j = await res.json();
+            if (j.error) {
+                preset.innerText = j.error;
+                return;
+            }
+            if (j.mask_png) {
+                let info = '';
+                if (j.meta) {
+                    info = `<div style="margin-bottom:8px"><strong>Meta:</strong> score=${j.meta.score_mean_prob?.toFixed?.(4) || '-'} elapsed=${j.meta.elapsed_seconds?.toFixed?.(3) || '-'}s checkpoint=${j.meta.used_checkpoint || 'none'}</div>`;
+                }
+                preset.innerHTML = info + `<div>Mask:</div><img src="data:image/png;base64,${j.mask_png}" style="max-width:100%"/>`;
+            } else {
+                preset.innerText = JSON.stringify(j);
+            }
+        });
+    </script>
+</body>
+
+</html>

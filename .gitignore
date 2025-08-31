@@ -1,0 +1,47 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.pkl
+*.h5
+
+# Virtual environments
+.env
+.venv
+venv/
+ENV/
+
+# Data
+data/raw/
+data/interim/
+data/processed/
+*.nii
+*.nii.gz
+*.dcm
+*.jpg
+*.png
+
+# Logs & outputs
+*.log
+*.csv
+*.json
+runs/              # TensorBoard
+checkpoints/
+outputs/
+
+# Coverage
+.coverage
+coverage.xml
+
+# System
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+
+# Docker
+*.bak
+*.tmp
